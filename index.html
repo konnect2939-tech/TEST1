@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘의 명언</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #fdfbf7 0%, #f0ece2 100%);
+    color: #222;
+  }
+  .card {
+    width: 720px;
+    max-width: calc(100vw - 40px);
+    margin: 20px;
+    padding: 40px;
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    display: flex;
+    align-items: center;
+    gap: 32px;
+  }
+  .portrait {
+    flex: 0 0 150px;
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 20%;
+    background: #f0ece2;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+  }
+  .content {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+  }
+  .date {
+    color: #999;
+    font-size: 0.85em;
+    margin-bottom: 18px;
+    letter-spacing: 0.02em;
+  }
+  .quote {
+    font-size: 1.3em;
+    line-height: 1.6;
+    margin-bottom: 18px;
+    color: #2a2a2a;
+    word-break: keep-all;
+  }
+  .quote::before { content: "“"; color: #c9a86a; }
+  .quote::after { content: "”"; color: #c9a86a; }
+  .author {
+    color: #777;
+    font-weight: bold;
+    margin-bottom: 22px;
+  }
+  .author a { color: inherit; text-decoration: none; }
+  .author a:hover { text-decoration: underline; }
+  .nav {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+  }
+  .nav button {
+    border: none;
+    background: #f0ece2;
+    color: #6b5b3e;
+    font-size: 0.95em;
+    padding: 8px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .nav button:hover:not(:disabled) { background: #e4dcc8; }
+  .nav button:disabled { opacity: 0.5; cursor: default; }
+  .card.loading .quote, .card.loading .portrait { opacity: 0.4; transition: opacity 0.2s; }
+
+  @media (max-width: 520px) {
+    .card { flex-direction: column; padding: 30px; }
+    .portrait { width: 110px; height: 110px; flex-basis: 110px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card" id="card">
+  <img class="portrait" id="portrait" alt="">
+  <div class="content">
+    <div class="date" id="date"></div>
+    <div class="quote" id="quote">명언을 불러오는 중…</div>
+    <div class="author" id="author"></div>
+    <div class="nav">
+      <button id="prevBtn">← 이전</button>
+      <button id="todayBtn">오늘</button>
+      <button id="nextBtn">다음 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 오프라인/API 실패 시에만 사용
+  const fallback = [
+    { text: "성공은 준비된 자에게 찾아오는 기회다.", author: "루이 파스퇴르",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Louis_Pasteur%2C_foto_av_Paul_Nadar%2C_Crisco_edit.jpg/330px-Louis_Pasteur%2C_foto_av_Paul_Nadar%2C_Crisco_edit.jpg" },
+    { text: "오늘 할 수 있는 일을 내일로 미루지 마라.", author: "벤자민 프랭클린",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Joseph_Siffrein_Duplessis_-_Benjamin_Franklin_-_Google_Art_Project.jpg/330px-Joseph_Siffrein_Duplessis_-_Benjamin_Franklin_-_Google_Art_Project.jpg" },
+    { text: "실패는 성공으로 가는 과정일 뿐이다.", author: "토마스 에디슨",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Thomas_Edison2.jpg/330px-Thomas_Edison2.jpg" },
+    { text: "시작이 반이다.", author: "아리스토텔레스",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Aristotle_Altemps_Inv8575.jpg/330px-Aristotle_Altemps_Inv8575.jpg" },
+    { text: "인생은 가까이서 보면 비극이지만 멀리서 보면 희극이다.", author: "찰리 채플린",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Charlie_Chaplin_portrait_Getty_1739411952.jpg/330px-Charlie_Chaplin_portrait_Getty_1739411952.jpg" },
+    { text: "길이 없으면 길을 만들며 간다.", author: "정주영",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Chung_Ju-yung_%28Cropped%29.jpg/330px-Chung_Ju-yung_%28Cropped%29.jpg" },
+    { text: "배우기를 멈추는 순간 늙기 시작한다.", author: "헨리 포드",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Henry_ford_1919.jpg/330px-Henry_ford_1919.jpg" },
+    { text: "꿈을 꾸는 자가 그 꿈을 이룬다.", author: "괴테",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Goethe_%28Stieler_1828%29.jpg/330px-Goethe_%28Stieler_1828%29.jpg" },
+    { text: "행동은 모든 성공의 기본 열쇠다.", author: "파블로 피카소",
+      img: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Pablo_picasso_1.jpg/330px-Pablo_picasso_1.jpg" },
+  ];
+
+  const API = "https://ko.wikiquote.org/w/api.php?origin=*&format=json&formatversion=2&";
+  const api = async params => (await fetch(API + new URLSearchParams(params))).json();
+  const SKIP_SECTIONS = /같이 보기|외부 링크|참고|각주|출처|관련/;
+
+  function loadImage(src) {
+    return new Promise((ok, fail) => {
+      const im = new Image();
+      im.onload = () => ok(src);
+      im.onerror = fail;
+      im.src = src;
+    });
+  }
+
+  async function quotesFrom(title) {
+    const d = await api({ action: "parse", page: title, prop: "text", redirects: 1 });
+    const doc = new DOMParser().parseFromString(d.parse.text, "text/html");
+    const root = doc.querySelector(".mw-parser-output");
+    const out = [];
+    let skip = false;
+    for (const el of root.children) {
+      const h = el.matches("h2, .mw-heading2") ? el : null;
+      if (h) skip = SKIP_SECTIONS.test(h.textContent);
+      if (skip || el.tagName !== "UL") continue;
+      for (const li of el.children) {
+        const c = li.cloneNode(true);
+        c.querySelectorAll("ul, ol, dl, sup").forEach(e => e.remove());
+        const t = c.textContent.trim().replace(/^["“”']+|["“”']+$/g, "");
+        if (t.length >= 8 && t.length <= 160 && /[가-힣]/.test(t)) out.push(t);
+      }
+    }
+    return out;
+  }
+
+  async function randomQuote() {
+    for (let tries = 0; tries < 6; tries++) {
+      const d = await api({
+        action: "query", generator: "random", grnnamespace: 0, grnlimit: 20,
+        prop: "pageimages|categories", pithumbsize: 300, cllimit: "max",
+      });
+      const people = d.query.pages.filter(p =>
+        p.thumbnail && (p.categories || []).some(c => /(사람|죽음|출생)$/.test(c.title)));
+      for (const p of people) {
+        const list = await quotesFrom(p.title);
+        if (!list.length) continue;
+        try { await loadImage(p.thumbnail.source); } catch { continue; }
+        return {
+          text: list[Math.floor(Math.random() * list.length)],
+          author: p.title.replace(/\s*\(.*\)$/, ""),
+          img: p.thumbnail.source,
+          link: "https://ko.wikiquote.org/wiki/" + encodeURIComponent(p.title),
+        };
+      }
+    }
+    throw new Error("no quote found");
+  }
+
+  async function getQuote() {
+    try { return await randomQuote(); }
+    catch { return fallback[Math.floor(Math.random() * fallback.length)]; }
+  }
+
+  const todayKey = "quote-" + new Date().toDateString();
+  const history = [];
+  let pos = -1;
+  const $ = id => document.getElementById(id);
+
+  function render() {
+    const q = history[pos];
+    $("portrait").src = q.img;
+    $("portrait").alt = q.author;
+    $("quote").textContent = q.text;
+    $("author").innerHTML = "";
+    const a = document.createElement(q.link ? "a" : "span");
+    a.textContent = "— " + q.author;
+    if (q.link) { a.href = q.link; a.target = "_blank"; a.rel = "noopener"; }
+    $("author").appendChild(a);
+    $("date").textContent = pos === 0
+      ? new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" })
+      : `${pos + 1}번째 명언`;
+    $("prevBtn").disabled = pos === 0;
+  }
+
+  async function busy(fn) {
+    document.querySelectorAll(".nav button").forEach(b => b.disabled = true);
+    $("card").classList.add("loading");
+    try { await fn(); } finally {
+      $("card").classList.remove("loading");
+      $("nextBtn").disabled = $("todayBtn").disabled = false;
+      render();
+    }
+  }
+
+  $("prevBtn").onclick = () => { if (pos > 0) { pos--; render(); } };
+  $("todayBtn").onclick = () => { pos = 0; render(); };
+  $("nextBtn").onclick = () => busy(async () => {
+    if (pos === history.length - 1) history.push(await getQuote());
+    pos++;
+  });
+
+  busy(async () => {
+    let today = JSON.parse(localStorage.getItem(todayKey) || "null");
+    if (!today) {
+      today = await getQuote();
+      localStorage.setItem(todayKey, JSON.stringify(today));
+    }
+    history.push(today);
+    pos = 0;
+  });
+</script>
+
+</body>
+</html>
